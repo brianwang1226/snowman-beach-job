@@ -28,6 +28,25 @@ for (let i = 0; i < signature.length; i++) {
 if (picture.toString("ascii", 12, 16) !== "IHDR") {
   refuse("first chunk is not IHDR");
 }
+// IHDR is always a 13-byte chunk; a different length means the header
+// fields below would be read from the wrong offsets.
+if (picture.readUInt32BE(8) !== 13) {
+  refuse(`IHDR length is ${picture.readUInt32BE(8)}, not 13`);
+}
+// Bit depth and colour type must be a pair PNG actually defines, so a
+// header that merely carries the right size cannot slip through.
+const bitDepth = picture[24];
+const colourType = picture[25];
+const legalDepths: Record<number, number[]> = {
+  0: [1, 2, 4, 8, 16],
+  2: [8, 16],
+  3: [1, 2, 4, 8],
+  4: [8, 16],
+  6: [8, 16],
+};
+if (!legalDepths[colourType]?.includes(bitDepth)) {
+  refuse(`bit depth ${bitDepth} with colour type ${colourType} is not PNG`);
+}
 const width = picture.readUInt32BE(16);
 const height = picture.readUInt32BE(20);
 if (width !== SIDE || height !== SIDE) {
